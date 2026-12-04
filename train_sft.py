@@ -108,7 +108,7 @@ def quick_maths_check(model, tok, device):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--config", default="configs/maioa-1-0.9b.yaml")
+    p.add_argument("--config", default="configs/maioa-1-0.1b.yaml")
     p.add_argument("--ckpt", required=True, help="stage 1 checkpoint dir")
     p.add_argument("--tokenizer", required=True)
     p.add_argument("--out", required=True)
