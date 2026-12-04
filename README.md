@@ -38,9 +38,9 @@ datasets:
 
 A 0.1B parameter any-to-any model, from scratch. You bring the GPU. The repo is the model, the training code, and the tokenizer. Nothing is pre-trained here. You train it yourself, on your own GPU, with your own data. That is the whole point.
 
-This is the small one that a person can actually finish. The text core is 0.10B and trains on a single Kaggle T4 in one session. The vision, audio, and video encoders are small on purpose, so the whole model stays around 0.16B and the alignment stages run on the same single GPU.
+This is the small one that a person can actually finish. The text core is 0.10B total and only 0.010B active per token, and it trains on a single Kaggle T4 in one session. The vision, audio, and video encoders are small on purpose, so the whole model stays around 0.15B and the alignment stages run on the same single GPU.
 
-The aim is a small specialist: a 0.1B model that can stand next to a 0.5B model on one narrow job, maths reasoning in the MeowReas format. That is the aim, not a promise — it gets benchmarked honestly on GSM8K after training, and the score goes in this README either way. A bigger scale lives on as an alternate config in `configs/maioa-1-0.9b.yaml` if you want it.
+The aim is a small specialist: a 0.1B model that can stand next to a 0.5B model on one narrow job, maths reasoning in the MeowReas format. That is the aim, not a promise — it gets benchmarked honestly on GSM8K after training, and the score goes in this README either way. A dense 0.1B scale lives on as an alternate config in `configs/maioa-1-0.1b.yaml`, and a bigger 0.9B one in `configs/maioa-1-0.9b.yaml`, if you want them.
 
 The data is the best of the open internet plus Meowqara's own reasoning datasets. FineWeb (15T tokens) and FineWeb-Edu for pretraining, Meowqara's MeowReas, MeowMath, and MeowSci for maths and science reasoning, COCO and Conceptual Captions for vision, LibriSpeech and Common Voice for audio, WebVid and InternVid for video. The full mixture is in `data/mixture.py`.
 
@@ -50,18 +50,24 @@ MNAI MAIOA 1. From scratch, no base model, no distillation.
 
 | | |
 |---|---|
-| Params | **~0.16B total** — text core 0.101B + vision 0.026B + audio 0.022B + video 0.006B + projectors 0.001B |
-| Architecture | Llama decoder, GQA, SwiGLU, RoPE, RMSNorm + ViT vision encoder + audio transformer + frame ViT with temporal pooling for video |
+| Params | **~0.15B total** — text core 0.099B total / 0.010B active per token + vision 0.026B + audio 0.022B + video 0.006B + projectors 0.001B |
+| Architecture | Llama decoder, GQA, routed MoE (48 experts, top-2, 1 shared), RoPE, RMSNorm + ViT vision encoder + audio transformer + frame ViT with temporal pooling for video |
 | Modalities | text, image, audio, video in and out |
-| Hidden | 768 |
-| Layers | 12 |
-| Heads | 12 query, 4 key/value |
-| FFN | 2048 |
+| Hidden | 512 |
+| Layers | 8 |
+| Heads | 8 query, 2 key/value |
+| Experts | 48 routed, top-2, each 128 wide + 1 shared expert, 128 wide |
 | Vocab | 32768 |
 | Context | 4096 |
 | Embeddings | tied |
 
-Standard Llama block layout, so llama.cpp can turn a finished text backbone into a GGUF with its normal converter. The modality encoders stay in PyTorch.
+## Why MoE
+
+Big models like Qwen4-35B-A3B carry 35B total params but only run about 3B of them per token. MAIOA 1 does the same trick at tiny scale: 100M weights in total, about 10M active per token. The whole model is about 200MB in bf16 and about 80MB in 4-bit, so it fits on a 1GB-RAM device, and only 10M params do work per token, so it stays fast on a weak CPU.
+
+The router is a plain linear layer with a Switch-style load-balancing aux loss (coef 0.01), so no expert gets all the tokens and none starves. There is no token dropping in v1: every token keeps its experts. Tiny-MoE training dynamics at this scale are unproven — the router balance is logged during training so you can watch it, and the aux loss is the lever if one expert starts hogging tokens.
+
+WebLLM honesty: running this in a browser needs MLC format, and our custom MoE architecture is not an MLC-supported arch today. The 0.1B size is right for WebLLM on a low-end device, but the MLC compile step is future work — do not claim WebLLM works until it is actually compiled and loaded in a browser.
 
 ## The data
 
@@ -80,7 +86,7 @@ The data pipeline is in this repo, in `data/mixture.py`, and it is the whole job
 - **Streamed, not downloaded.** FineWeb is 15T tokens and no laptop holds that. The stream is tokenized on the fly and packed into fixed blocks.
 - **Filtering.** Documents shorter than 200 chars, boilerplate (cookie banners, nav bars, copyright footers), and docs that are mostly non-letters are dropped before they reach the model.
 - **Dedup.** Exact dedup by SHA-256 hash of the normalized text, plus near-dup dedup by 8-word shingles with Jaccard similarity. The same article copied across a hundred sites is trained on once.
-- **Domain-balanced mix.** Stage 1 is web 70%, edu 20%, MeowWeb 10% by default, and any mix can be set in `configs/maioa-1-0.1b.yaml`.
+- **Domain-balanced mix.** Stage 1 is web 70%, edu 20%, MeowWeb 10% by default, and any mix can be set in `configs/maioa-1-0.1b-moe.yaml`.
 
 The raw data is not in the repo because it is terabytes and no repo holds that. The pipeline that fetches it, cleans it, dedups it, balances it, and feeds it to the model is in the repo. That pipeline is the moat.
 
@@ -107,7 +113,7 @@ python train_multimodal.py --ckpt out-maioa1-vision/ckpt-final --stage audio --o
 python train_multimodal.py --ckpt out-maioa1-audio/ckpt-final --stage video --out out-maioa1-video
 ```
 
-A 0.1B model wants about 2B tokens for pretraining (Chinchilla, 20 tokens per parameter), so the full internet is far more than enough, and you train on the best 2B of it. On a Kaggle T4, 500M tokens takes roughly 5-7 hours, so stage 1 fits in one 12-hour session.
+A 0.1B model wants about 2B tokens for pretraining (Chinchilla, 20 tokens per parameter), so the full internet is far more than enough, and you train on the best 2B of it. On a Kaggle T4, 500M tokens takes roughly 3-6 hours for the MoE core, because only 10M params are active per token, so stage 1 fits in one 12-hour session. The router aux loss is added to the training loss (coef 0.01) and logged, so you can watch the experts stay balanced.
 
 ## GGUF
 
@@ -116,6 +122,8 @@ Only the text backbone becomes a GGUF. `export_gguf.py` saves the text core in H
 ```bash
 python export_gguf.py --ckpt out-maioa1-video/ckpt-final --out out-gguf
 ```
+
+MoE honesty: the stock llama.cpp converter expects one dense SwiGLU FFN per layer, but this backbone has 48 experts per layer, so the stock converter will fail on it. `export_gguf.py` saves the HF weights anyway and skips the conversion unless you pass `--try-convert`. The weights are the real output; a custom converter that understands the MoE layout is future work. Do not claim the MoE backbone runs in llama.cpp or LM Studio until that converter exists.
 
 The vision, audio, and video encoders export as separate safetensors files. Standard GGUF tools do not support a custom any-to-any architecture out of the box, so the encoders stay in PyTorch and load next to the GGUF.
 
