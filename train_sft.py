@@ -48,9 +48,6 @@ class SFTDataset(Dataset):
         self.rows = []
         mix = get_mixture(2)
         for name, entry in mix.items():
-            if name == "meowmath_0_1":
-                # lands on the Meowqara org shortly; skip until it is public
-                continue
             try:
                 from datasets import load_dataset
                 ds = load_dataset(entry["id"], entry.get("config"),
@@ -108,7 +105,7 @@ def quick_maths_check(model, tok, device):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--config", default="configs/maioa-1-0.1b.yaml")
+    p.add_argument("--config", default="configs/maioa-1-0.1b-moe.yaml")
     p.add_argument("--ckpt", required=True, help="stage 1 checkpoint dir")
     p.add_argument("--tokenizer", required=True)
     p.add_argument("--out", required=True)
@@ -168,7 +165,8 @@ def main():
                 opt.zero_grad(set_to_none=True)
                 step += 1
                 if step % 50 == 0:
-                    print(f"epoch {epoch} step {step} loss {out['loss'].item():.4f}", flush=True)
+                    print(f"epoch {epoch} step {step} loss {out['loss'].item():.4f} "
+                          f"aux {out['aux_loss'].item():.4f}", flush=True)
         passed, n = quick_maths_check(model, tok, device)
         print(f"epoch {epoch} maths check: {passed}/{n}")
     os.makedirs(args.out, exist_ok=True)
