@@ -1,0 +1,8 @@
+torch>=2.4
+transformers>=4.44
+tokenizers>=0.20
+datasets>=3.0
+accelerate>=0.34
+safetensors>=0.4
+pyyaml>=6.0
+peft>=0.12
