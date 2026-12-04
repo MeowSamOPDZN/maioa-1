@@ -121,7 +121,7 @@ def save_ckpt(model, opt, step, tokens, path):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--config", default="configs/maioa-1-0.1b.yaml")
+    p.add_argument("--config", default="configs/maioa-1-0.1b-moe.yaml")
     p.add_argument("--tokenizer", required=True, help="dir with a trained BPE tokenizer")
     p.add_argument("--out", required=True)
     p.add_argument("--max-tokens", type=int, default=20_000_000_000)
@@ -181,6 +181,7 @@ def main():
         if step % 50 == 0:
             rate = tokens / max(time.time() - t0, 1)
             print(f"step {step} loss {out['loss'].item():.4f} "
+                  f"aux {out['aux_loss'].item():.4f} "
                   f"tokens {tokens:,} ({rate:,.0f} tok/s)", flush=True)
         if step % args.save_every == 0:
             save_ckpt(model, opt, step, tokens, os.path.join(args.out, f"ckpt-{step}"))
