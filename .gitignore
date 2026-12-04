@@ -1,0 +1,6 @@
+out-*/
+out-gguf/
+tokenizer/
+__pycache__/
+*.pyc
+*.gguf
