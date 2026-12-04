@@ -6,7 +6,7 @@ output into the text embedding space, so text, image, audio, and video all
 arrive as tokens the same transformer can read.
 
 Sizes come from a config dict, never from hard-coded numbers. The default
-config is the 0.9B one in configs/maioa-1-0.9b.yaml.
+config is the 0.1B one in configs/maioa-1-0.1b.yaml.
 """
 
 import math
@@ -358,8 +358,8 @@ def count_params(model):
 def default_config():
     return {
         "model": {
-            "vocab_size": 32768, "hidden_size": 2048, "num_layers": 24,
-            "num_heads": 16, "num_kv_heads": 4, "intermediate_size": 4096,
+            "vocab_size": 32768, "hidden_size": 768, "num_layers": 12,
+            "num_heads": 12, "num_kv_heads": 4, "intermediate_size": 2048,
             "max_seq_len": 4096, "rope_theta": 500000.0, "tie_embeddings": True,
         },
         "vision": {
@@ -380,7 +380,7 @@ if __name__ == "__main__":
     import argparse
 
     p = argparse.ArgumentParser()
-    p.add_argument("--config", default=None, help="yaml config, default is the 0.9B one")
+    p.add_argument("--config", default=None, help="yaml config, default is the 0.1B one")
     args = p.parse_args()
     if args.config:
         import yaml
