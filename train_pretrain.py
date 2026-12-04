@@ -121,7 +121,7 @@ def save_ckpt(model, opt, step, tokens, path):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--config", default="configs/maioa-1-0.9b.yaml")
+    p.add_argument("--config", default="configs/maioa-1-0.1b.yaml")
     p.add_argument("--tokenizer", required=True, help="dir with a trained BPE tokenizer")
     p.add_argument("--out", required=True)
     p.add_argument("--max-tokens", type=int, default=20_000_000_000)
