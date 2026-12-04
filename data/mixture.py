@@ -52,7 +52,7 @@ STAGE2_REASONING = {
         "license": "MIT",
         "split": "train",
         "weight": 0.25,
-        "note": "200M tokens of maths. Still being built; add it when it lands.",
+        "note": "205M tokens of maths, live on the Hub.",
     },
     "meowsci_0_1": {
         "id": "Meowqara/MeowSci-0.1",
