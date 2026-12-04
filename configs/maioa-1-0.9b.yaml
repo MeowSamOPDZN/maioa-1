@@ -1,0 +1,77 @@
+# MAIOA 1 default config: 0.9B text core + small encoders, ~0.98B total.
+# Size is config-driven: change the numbers here and train a bigger or
+# smaller MAIOA. The code never hard-codes a size.
+
+model:
+  vocab_size: 32768
+  hidden_size: 2048
+  num_layers: 24
+  num_heads: 16
+  num_kv_heads: 4
+  intermediate_size: 4096
+  max_seq_len: 4096
+  rope_theta: 500000.0
+  tie_embeddings: true
+  dropout: 0.0
+
+vision:
+  image_size: 224
+  patch_size: 14
+  hidden_size: 512
+  num_layers: 8
+  num_heads: 8
+  mlp_size: 2048
+
+audio:
+  mel_bins: 80
+  hidden_size: 512
+  num_layers: 6
+  num_heads: 8
+  mlp_size: 2048
+
+video:
+  frames: 8
+  temporal_layers: 2
+  hidden_size: 512
+  num_heads: 8
+
+training:
+  stage1_tokens: 20000000000
+  batch_tokens: 524288
+  lr: 0.0003
+  min_lr_ratio: 0.1
+  warmup_steps: 2000
+  weight_decay: 0.1
+  grad_clip: 1.0
+  bf16: true
+  grad_checkpointing: true
+  save_every: 1000
+  seed: 42
+
+sft:
+  epochs: 3
+  lr: 0.0002
+  batch_size: 4
+  grad_accum: 4
+  max_len: 512
+  lora_r: 16
+  lora_alpha: 32
+
+data:
+  stage1_mix:
+    fineweb: 0.7
+    fineweb_edu: 0.2
+    meowweb_0_2: 0.1
+  stage2_mix:
+    meowreas_0_2: 0.30
+    meowmath_0_1: 0.25
+    meowsci_0_1: 0.10
+    metamathqa: 0.15
+    orca_math: 0.08
+    openmathinstruct_2: 0.08
+    gsm8k: 0.02
+    coder_sft: 0.02
+
+tokenizer:
+  vocab_size: 32768
+  min_frequency: 2
